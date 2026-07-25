@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>天天来抽奖</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #f5f7fa; min-height: 100vh; }
+
+  /* ===== ENTRY ===== */
+  #page-entry {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    padding: 24px;
+  }
+  .entry-logo { font-size: 56px; margin-bottom: 12px; }
+  .entry-title { color: #fff; font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+  .entry-sub { color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 36px; }
+  .entry-card {
+    background: rgba(255,255,255,0.08); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 20px;
+    padding: 28px 24px; width: 100%; max-width: 360px;
+  }
+  .entry-label { color: rgba(255,255,255,0.8); font-size: 13px; margin-bottom: 8px; }
+  .entry-input {
+    width: 100%; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 12px 14px; color: #fff; font-size: 15px; outline: none;
+    margin-bottom: 16px;
+  }
+  .entry-input::placeholder { color: rgba(255,255,255,0.35); }
+  .entry-input:focus { border-color: #f7b731; }
+  .btn-start {
+    width: 100%; padding: 14px; background: linear-gradient(135deg, #f7b731, #f39c12);
+    border: none; border-radius: 12px; color: #fff; font-size: 17px; font-weight: 700;
+    cursor: pointer; margin-top: 4px; letter-spacing: 2px;
+  }
+  .btn-start:active { opacity: 0.85; }
+  .entry-err { color: #ff6b6b; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+
+  /* ===== LOTTERY ===== */
+  #page-lottery { display: none; flex-direction: column; align-items: center; min-height: 100vh;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); padding: 20px 16px 32px; }
+  .top-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .top-uid { color: rgba(255,255,255,0.6); font-size: 13px; }
+  .btn-exchange {
+    background: rgba(247,183,49,0.15); border: 1px solid #f7b731; border-radius: 20px;
+    color: #f7b731; font-size: 13px; padding: 6px 14px; cursor: pointer;
+  }
+  .lottery-title { color: #fff; font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .pts-display { color: #f7b731; font-size: 15px; margin-bottom: 20px; }
+
+  /* Grid */
+  .grid-wrap { position: relative; width: 300px; height: 300px; margin-bottom: 24px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+    gap: 6px; width: 300px; height: 300px;
+  }
+  .grid-cell {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; transition: background 0.1s, border-color 0.1s;
+  }
+  .grid-cell.active { background: rgba(247,183,49,0.3); border-color: #f7b731; }
+  .grid-cell.winner { background: rgba(247,183,49,0.5); border-color: #f7b731; box-shadow: 0 0 12px rgba(247,183,49,0.6); }
+  .cell-emoji { font-size: 22px; line-height: 1; margin-bottom: 3px; }
+  .cell-name { color: #fff; font-size: 11px; text-align: center; line-height: 1.2; padding: 0 4px; }
+  .cell-center {
+    background: linear-gradient(135deg, #f7b731, #f39c12); border: none; cursor: pointer;
+    border-radius: 10px;
+  }
+  .cell-center:active { opacity: 0.85; }
+  .cell-center-text { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+  .cell-center.spinning { opacity: 0.7; cursor: not-allowed; }
+
+  /* History */
+  .history-box {
+    width: 100%; max-width: 340px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 14px;
+  }
+  .history-title { color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 10px; }
+  .history-list { max-height: 160px; overflow-y: auto; }
+  .history-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-prize { color: #fff; }
+  .history-time { color: rgba(255,255,255,0.4); font-size: 12px; }
+  .history-empty { color: rgba(255,255,255,0.3); font-size: 13px; text-align: center; padding: 12px 0; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 100; align-items: center; justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-card {
+    background: #1e2a4a; border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px; padding: 32px 24px; text-align: center; width: 280px;
+    animation: popIn 0.3s ease;
+  }
+  @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-emoji { font-size: 52px; margin-bottom: 10px; }
+  .modal-title { color: #f7b731; font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .modal-prize { color: #fff; font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .modal-sub { color: rgba(255,255,255,0.55); font-size: 13px; margin-bottom: 20px; line-height: 1.6; }
+  .btn-modal {
+    width: 100%; padding: 12px; background: linear-gradient(135deg, #f7b731, #f39c12);
+    border: none; border-radius: 10px; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .btn-modal:active { opacity: 0.85; }
+
+  /* ===== EXCHANGE ===== */
+  #page-exchange { display: none; flex-direction: column; align-items: center; min-height: 100vh;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); padding: 20px 16px 32px; }
+  .back-btn { align-self: flex-start; color: rgba(255,255,255,0.7); font-size: 14px; cursor: pointer; margin-bottom: 16px; }
+  .exchange-title { color: #fff; font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .exchange-pts { color: #f7b731; font-size: 15px; margin-bottom: 20px; }
+  .tier-list { width: 100%; max-width: 340px; }
+  .tier-card {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 16px; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .tier-card.can { border-color: #f7b731; background: rgba(247,183,49,0.1); }
+  .tier-info { flex: 1; }
+  .tier-pts { color: rgba(255,255,255,0.6); font-size: 13px; }
+  .tier-reward { color: #fff; font-size: 17px; font-weight: 700; }
+  .tier-tag { display: inline-block; background: rgba(247,183,49,0.2); color: #f7b731; font-size: 11px; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+  .btn-redeem {
+    background: linear-gradient(135deg, #f7b731, #f39c12); border: none; border-radius: 10px;
+    color: #fff; font-size: 14px; font-weight: 700; padding: 10px 16px; cursor: pointer; white-space: nowrap;
+  }
+  .btn-redeem:disabled { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.3); cursor: not-allowed; }
+
+  /* Exchange history */
+  .exh-box {
+    width: 100%; max-width: 340px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 14px; margin-top: 8px;
+  }
+  .exh-title { color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 10px; }
+  .exh-item {
+    display: flex; justify-content: space-between; padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px;
+  }
+  .exh-item:last-child { border-bottom: none; }
+  .exh-reward { color: #fff; }
+  .exh-time { color: rgba(255,255,255,0.4); font-size: 12px; }
+
+  /* ===== ENDED ===== */
+  #page-ended {
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    padding: 24px; text-align: center;
+  }
+  .ended-icon { font-size: 64px; margin-bottom: 16px; }
+  .ended-title { color: #fff; font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+  .ended-sub { color: rgba(255,255,255,0.5); font-size: 15px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- ===== ENTRY PAGE ===== -->
+<div id="page-entry">
+  <div class="entry-logo">🎰</div>
+  <div class="entry-title">天天来抽奖</div>
+  <div class="entry-sub">每天一次，好礼等你</div>
+  <div class="entry-card">
+    <div class="entry-label">OKX 账户 UID</div>
+    <input class="entry-input" id="input-uid" type="tel" placeholder="请输入 18~20 位 UID" maxlength="20">
+    <div class="entry-label">所在群名称</div>
+    <input class="entry-input" id="input-group" type="text" placeholder="例如：OKX 社群 388 群">
+    <button class="btn-start" onclick="enterLottery()">开始抽奖</button>
+    <div class="entry-err" id="entry-err"></div>
+  </div>
+</div>
+
+<!-- ===== LOTTERY PAGE ===== -->
+<div id="page-lottery">
+  <div class="top-bar">
+    <span class="top-uid" id="display-uid"></span>
+    <button class="btn-exchange" onclick="goExchange()">积分兑换 →</button>
+  </div>
+  <div class="lottery-title">🎰 天天来抽奖</div>
+  <div class="pts-display" id="pts-display">当前积分：0</div>
+  <div class="grid-wrap">
+    <div class="grid" id="lottery-grid"></div>
+  </div>
+  <div class="history-box">
+    <div class="history-title">📋 抽奖记录（截图 @群主 领取）</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+</div>
+
+<!-- ===== EXCHANGE PAGE ===== -->
+<div id="page-exchange">
+  <div class="back-btn" onclick="goLottery()">← 返回抽奖</div>
+  <div class="exchange-title">🎁 积分兑换</div>
+  <div class="exchange-pts" id="exchange-pts-display">当前积分：0</div>
+  <div class="tier-list" id="tier-list"></div>
+  <div class="exh-box">
+    <div class="exh-title">📋 兑换记录（截图 @群主 登记领取）</div>
+    <div id="exh-list"></div>
+  </div>
+</div>
+
+<!-- ===== ENDED PAGE ===== -->
+<div id="page-ended">
+  <div class="ended-icon">🎊</div>
+  <div class="ended-title">活动已圆满结束</div>
+  <div class="ended-sub">感谢您的参与！<br>请截图中奖记录，在群内 @群主 登记领取奖励。</div>
+</div>
+
+<!-- Result Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-card">
+    <div class="modal-emoji" id="modal-emoji"></div>
+    <div class="modal-title">恭喜中奖！</div>
+    <div class="modal-prize" id="modal-prize"></div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <button class="btn-modal" onclick="closeModal()">截图保存，@群主 领取</button>
+  </div>
+</div>
+
+<!-- Exchange Modal -->
+<div class="modal-overlay" id="modal-ex">
+  <div class="modal-card">
+    <div class="modal-emoji">🎁</div>
+    <div class="modal-title">兑换成功！</div>
+    <div class="modal-prize" id="modal-ex-prize"></div>
+    <div class="modal-sub">请截图此页面<br>在群内 @群主 登记领取</div>
+    <button class="btn-modal" onclick="closeExModal()">好的</button>
+  </div>
+</div>
+
+<script>
+// ===== CONFIG =====
+const DRAW_LIMIT = 700;
+const LARK_WEBHOOK = 'https://open.larksuite.com/open-apis/bot/v2/hook/7bd94c4f-8956-43a3-b0bb-ef37e1741e28';
+
+const prizes = [
+  { pos: 0, name: '10 积分',   emoji: '⭐', prob: 87.60, pts: 10,  rare: false },
+  { pos: 1, name: '0.1 USDT', emoji: '💰', prob: 7.32,  pts: 0,   rare: false },
+  { pos: 2, name: '0.3 USDT', emoji: '💰', prob: 2.00,  pts: 0,   rare: false },
+  { pos: 5, name: '2U 体验金', emoji: '🎁', prob: 2.00,  pts: 0,   rare: false },
+  { pos: 8, name: '0.5 USDT', emoji: '💰', prob: 0.10,  pts: 0,   rare: false },
+  { pos: 7, name: '1U 返佣卡', emoji: '🎫', prob: 0.78,  pts: 0,   rare: false },
+  { pos: 6, name: '1 USDT',   emoji: '💰', prob: 0.10,  pts: 0,   rare: false },
+  { pos: 3, name: '4U 体验金', emoji: '🎁', prob: 0.10,  pts: 0,   rare: true  },
+];
+
+const TIERS = [
+  { pts: 50,  reward: '0.5 USDT',      type: 'usdt',  tag: null },
+  { pts: 100, reward: '1 USDT',        type: 'usdt',  tag: null },
+  { pts: 150, reward: '2 USDT 交易金', type: 'bonus', tag: '交易金' },
+  { pts: 300, reward: '4 USDT 交易金', type: 'bonus', tag: '交易金' },
+];
+
+// Clockwise order: top-left→top-mid→top-right→mid-right→bot-right→bot-mid→bot-left→mid-left
+const RING = [0,1,2,5,8,7,6,3];
+
+// ===== STATE =====
+let currentUID = '';
+let currentGroup = '';
+let spinning = false;
+
+// ===== STORAGE HELPERS =====
+function todayStr() { return new Date().toISOString().slice(0,10); }
+function getDrawnDate(uid) { return localStorage.getItem('drawnDate_' + uid) || ''; }
+function setDrawnDate(uid) { localStorage.setItem('drawnDate_' + uid, todayStr()); }
+function hasDrawnToday(uid) { return getDrawnDate(uid) === todayStr(); }
+function getTotalDraws() { return parseInt(localStorage.getItem('totalDraws') || '0'); }
+function incTotalDraws() { localStorage.setItem('totalDraws', getTotalDraws() + 1); }
+function getPoints(uid) { return parseInt(localStorage.getItem('pts_' + uid) || '0'); }
+function addPoints(uid, n) { localStorage.setItem('pts_' + uid, getPoints(uid) + n); }
+function deductPoints(uid, n) { localStorage.setItem('pts_' + uid, Math.max(0, getPoints(uid) - n)); }
+function getHistory(uid) { return JSON.parse(localStorage.getItem('history_' + uid) || '[]'); }
+function addHistory(uid, item) {
+  const h = getHistory(uid); h.unshift(item);
+  localStorage.setItem('history_' + uid, JSON.stringify(h.slice(0,50)));
+}
+function getExHistory(uid) { return JSON.parse(localStorage.getItem('exHistory_' + uid) || '[]'); }
+function addExHistory(uid, item) {
+  const h = getExHistory(uid); h.unshift(item);
+  localStorage.setItem('exHistory_' + uid, JSON.stringify(h.slice(0,50)));
+}
+
+// ===== LARK PUSH =====
+const ACT_ID = 'ACT-2026-06-001';
+
+function fmtTime() {
+  const d = new Date();
+  const pad = n => n.toString().padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function sendToLark(card) {
+  fetch(LARK_WEBHOOK, {
+    method: 'POST', mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(card)
+  }).catch(err => console.warn('Lark push failed:', err));
+}
+
+// ===== 上报数据到「每日汇总」后端 Worker =====
+const WORKER_BASE = 'https://lucky-draw-daily.okg-draw.workers.dev';
+function reportToWorker(pathname, data) {
+  try {
+    fetch(WORKER_BASE + pathname, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      keepalive: true
+    }).catch(function () {});
+  } catch (e) {}
+}
+
+function pushDrawResult(uid, group, prize) {
+  const pts = getPoints(uid);
+  reportToWorker('/api/draw', { uid, group, prize: prize.name, points: 0, actId: ACT_ID, clientKey: `${uid}-${todayStr()}-draw` });
+  sendToLark({
+    msg_type: 'interactive',
+    card: {
+      header: {
+        title: { tag: 'plain_text', content: '🎰 中奖播报' },
+        template: 'yellow'
+      },
+      elements: [
+        {
+          tag: 'div',
+          fields: [
+            { is_short: true, text: { tag: 'lark_md', content: `**社群**\n${group}` } },
+            { is_short: true, text: { tag: 'lark_md', content: `**用户 UID**\n${uid}` } }
+          ]
+        },
+        {
+          tag: 'div',
+          fields: [
+            { is_short: true, text: { tag: 'lark_md', content: `**抽奖奖励**\n${prize.emoji} ${prize.name}` } },
+            { is_short: true, text: { tag: 'lark_md', content: `**当前积分**\n${pts}` } }
+          ]
+        },
+        {
+          tag: 'div',
+          fields: [
+            { is_short: true, text: { tag: 'lark_md', content: `**活动编号**\n${ACT_ID}` } },
+            { is_short: true, text: { tag: 'lark_md', content: `**时间**\n${fmtTime()}` } }
+          ]
+        }
+      ]
+    }
+  });
+}
+
+function pushExchange(uid, group, reward, pts) {
+  reportToWorker('/api/exchange', { uid, group, reward, points: pts, actId: ACT_ID, clientKey: `${uid}-${Date.now()}-ex` });
+  sendToLark({
+    msg_type: 'interactive',
+    card: {
+      header: {
+        title: { tag: 'plain_text', content: '🎁 积分兑换播报' },
+        template: 'green'
+      },
+      elements: [
+        {
+          tag: 'div',
+          fields: [
+            { is_short: true, text: { tag: 'lark_md', content: `**社群**\n${group}` } },
+            { is_short: true, text: { tag: 'lark_md', content: `**用户 UID**\n${uid}` } }
+          ]
+        },
+        {
+          tag: 'div',
+          fields: [
+            { is_short: true, text: { tag: 'lark_md', content: `**兑换奖励**\n${reward}` } },
+            { is_short: true, text: { tag: 'lark_md', content: `**消耗积分**\n${pts}` } }
+          ]
+        },
+        {
+          tag: 'div',
+          fields: [
+            { is_short: true, text: { tag: 'lark_md', content: `**活动编号**\n${ACT_ID}` } },
+            { is_short: true, text: { tag: 'lark_md', content: `**时间**\n${fmtTime()}` } }
+          ]
+        }
+      ]
+    }
+  });
+}
+
+// ===== ENTRY =====
+function enterLottery() {
+  const uid = document.getElementById('input-uid').value.trim();
+  const group = document.getElementById('input-group').value.trim();
+  const err = document.getElementById('entry-err');
+  if (!/^\d{18,20}$/.test(uid)) { err.textContent = 'UID 需为 18~20 位纯数字'; return; }
+  if (!group) { err.textContent = '请填写群名称'; return; }
+  err.textContent = '';
+  currentUID = uid;
+  currentGroup = group;
+  if (getTotalDraws() >= DRAW_LIMIT) { showPage('ended'); return; }
+  showPage('lottery');
+  renderGrid();
+  renderHistory();
+  updatePtsDisplay();
+  scheduleMidnightReset();
+}
+
+// ===== PAGE ROUTING =====
+function showPage(name) {
+  ['entry','lottery','exchange','ended'].forEach(p => {
+    const el = document.getElementById('page-' + p);
+    el.style.display = (p === name) ? 'flex' : 'none';
+  });
+}
+
+function goExchange() { renderExchange(); showPage('exchange'); }
+function goLottery() { renderHistory(); updatePtsDisplay(); showPage('lottery'); }
+
+// ===== GRID =====
+function renderGrid() {
+  const grid = document.getElementById('lottery-grid');
+  grid.innerHTML = '';
+  // Build all 9 cells
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'grid-cell';
+    cell.id = 'cell-' + i;
+    if (i === 4) {
+      cell.className += ' cell-center';
+      cell.innerHTML = '<div class="cell-center-text">开始<br>抽奖</div>';
+      cell.onclick = startDraw;
+    } else {
+      const p = prizes.find(x => x.pos === i);
+      cell.innerHTML = `<div class="cell-emoji">${p.emoji}</div><div class="cell-name">${p.name}</div>`;
+    }
+    grid.appendChild(cell);
+  }
+}
+
+// ===== DRAW =====
+function weightedPick() {
+  const total = prizes.reduce((s, p) => s + p.prob, 0);
+  let r = Math.random() * total;
+  for (const p of prizes) { r -= p.prob; if (r <= 0) return p; }
+  return prizes[0];
+}
+
+function startDraw() {
+  if (spinning) return;
+  if (getTotalDraws() >= DRAW_LIMIT) { showPage('ended'); return; }
+  if (hasDrawnToday(currentUID)) {
+    showAlreadyDrawn(); return;
+  }
+  spinning = true;
+  const center = document.getElementById('cell-4');
+  center.classList.add('spinning');
+
+  const winner = weightedPick();
+  const winPos = winner.pos;
+  const winIdx = RING.indexOf(winPos);
+
+  const totalSteps = 24 + winIdx; // 3 full loops + land on winner
+  let step = 0;
+  let delay = 80;
+
+  function animate() {
+    const pos = RING[step % RING.length];
+    RING.forEach(p => document.getElementById('cell-' + p).classList.remove('active'));
+    document.getElementById('cell-' + pos).classList.add('active');
+    step++;
+    if (step < totalSteps) {
+      if (step > totalSteps - 8) delay = Math.min(delay + 30, 300);
+      setTimeout(animate, delay);
+    } else {
+      // Finish
+      RING.forEach(p => document.getElementById('cell-' + p).classList.remove('active'));
+      document.getElementById('cell-' + winPos).classList.add('winner');
+      setTimeout(() => {
+        document.getElementById('cell-' + winPos).classList.remove('winner');
+        center.classList.remove('spinning');
+        spinning = false;
+        // Record
+        setDrawnDate(currentUID);
+        incTotalDraws();
+        if (winner.pts > 0) addPoints(currentUID, winner.pts);
+        const ts = fmtTime();
+        addHistory(currentUID, { prize: winner.name, emoji: winner.emoji, time: ts });
+        renderHistory();
+        updatePtsDisplay();
+        showResultModal(winner);
+        pushDrawResult(currentUID, currentGroup, winner);
+      }, 400);
+    }
+  }
+  animate();
+}
+
+function showAlreadyDrawn() {
+  document.getElementById('modal-emoji').textContent = '⏰';
+  document.getElementById('modal-prize').textContent = '今日已抽过啦';
+  document.getElementById('modal-sub').textContent = '每天 00:00 重置，明天再来～';
+  document.getElementById('modal').classList.add('show');
+  // Override button text
+  document.querySelector('#modal .btn-modal').textContent = '知道了';
+}
+
+function showResultModal(prize) {
+  document.getElementById('modal-emoji').textContent = prize.emoji;
+  document.getElementById('modal-prize').textContent = prize.name;
+  let sub = '';
+  if (prize.pts > 0) {
+    sub = `已获得 ${prize.pts} 积分，当前共 ${getPoints(currentUID)} 积分`;
+  } else {
+    sub = '截图发送至群内 @群主 登记领取';
+  }
+  document.getElementById('modal-sub').textContent = sub;
+  document.querySelector('#modal .btn-modal').textContent = '截图保存，@群主 领取';
+  document.getElementById('modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  if (getTotalDraws() >= DRAW_LIMIT) showPage('ended');
+}
+
+// ===== HISTORY =====
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const h = getHistory(currentUID);
+  if (h.length === 0) {
+    list.innerHTML = '<div class="history-empty">暂无记录</div>';
+    return;
+  }
+  list.innerHTML = h.map(item =>
+    `<div class="history-item"><span class="history-prize">${item.emoji} ${item.prize}</span><span class="history-time">${item.time}</span></div>`
+  ).join('');
+}
+
+function updatePtsDisplay() {
+  const pts = getPoints(currentUID);
+  document.getElementById('pts-display').textContent = `当前积分：${pts}`;
+  document.getElementById('display-uid').textContent = `UID：${currentUID}`;
+}
+
+// ===== EXCHANGE =====
+function renderExchange() {
+  const pts = getPoints(currentUID);
+  document.getElementById('exchange-pts-display').textContent = `当前积分：${pts}`;
+  const tierList = document.getElementById('tier-list');
+  tierList.innerHTML = TIERS.map((t, i) => `
+    <div class="tier-card ${pts >= t.pts ? 'can' : ''}">
+      <div class="tier-info">
+        <div class="tier-pts">${t.pts} 积分</div>
+        <div class="tier-reward">${t.reward}${t.tag ? `<span class="tier-tag">${t.tag}</span>` : ''}</div>
+      </div>
+      <button class="btn-redeem" onclick="redeem(${i})" ${pts >= t.pts ? '' : 'disabled'}>兑换</button>
+    </div>
+  `).join('');
+  renderExHistory();
+}
+
+function redeem(idx) {
+  const t = TIERS[idx];
+  const pts = getPoints(currentUID);
+  if (pts < t.pts) return;
+  deductPoints(currentUID, t.pts);
+  const ts = fmtTime();
+  addExHistory(currentUID, { reward: t.reward, pts: t.pts, time: ts });
+  document.getElementById('modal-ex-prize').textContent = t.reward;
+  document.getElementById('modal-ex').classList.add('show');
+  pushExchange(currentUID, currentGroup, t.reward, t.pts);
+  renderExchange();
+}
+
+function closeExModal() {
+  document.getElementById('modal-ex').classList.remove('show');
+}
+
+function renderExHistory() {
+  const list = document.getElementById('exh-list');
+  const h = getExHistory(currentUID);
+  if (h.length === 0) {
+    list.innerHTML = '<div class="history-empty" style="color:rgba(255,255,255,0.3);font-size:13px;text-align:center;padding:12px 0">暂无兑换记录</div>';
+    return;
+  }
+  list.innerHTML = h.map(item =>
+    `<div class="exh-item"><span class="exh-reward">${item.reward}（-${item.pts}积分）</span><span class="exh-time">${item.time}</span></div>`
+  ).join('');
+}
+
+// ===== MIDNIGHT RESET =====
+function scheduleMidnightReset() {
+  const now = new Date();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  const ms = midnight - now;
+  setTimeout(() => { location.reload(); }, ms);
+}
+
+// ===== INIT =====
+(function init() {
+  if (getTotalDraws() >= DRAW_LIMIT) {
+    // Still show entry to identify user, then redirect
+  }
+  showPage('entry');
+})();
+</script>
+</body>
+</html>
